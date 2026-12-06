@@ -74,7 +74,7 @@ After sign-in the app asks for notification permission and registers with `POST 
 
 ## Notes
 
-- Place search uses saved places and a list of popular Accra places. Add Google Places Autocomplete for full address search.
+- Address search goes through the API (`/places/autocomplete`, `/places/:id`), which uses Google Places when the server has a Maps key and a built-in list of Ghana landmarks otherwise. The key never ships in the app. Saved places show first; nearby results rank higher; without a connection the app falls back to its own short list. A pin dropped on the map, and the pickup from GPS, are named with `/places/reverse` ("Near Oxford Street, Osu") so drivers see a real place rather than coordinates.
 - Without a Google Directions key on the backend, routes are drawn as straight lines between points and distances are estimated.
 - The pickup PIN, masked calls and share links are enforced by the backend, not just the UI.
 - Paystack checkout opens in an in-app browser. The wallet checks the payment every few seconds (and the backend hears from Paystack's webhook), so the balance updates without a refresh. Development servers without Paystack offer a simulated payment.

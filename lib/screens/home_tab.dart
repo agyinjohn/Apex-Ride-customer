@@ -84,7 +84,17 @@ class _HomeTabState extends State<HomeTab> {
       if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
       if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) return null;
       final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high));
-      return Place('Current location', pos.latitude, pos.longitude);
+      // A street name helps the driver more than "Current location"; skip it if the lookup is slow.
+      var address = 'Current location';
+      try {
+        if (!mounted) return null;
+        final res = await context.read<Session>().api
+            .get('/places/reverse', query: {'lat': '${pos.latitude}', 'lng': '${pos.longitude}'})
+            .timeout(const Duration(seconds: 3));
+        final named = res['address'] as String?;
+        if (named != null && !named.startsWith('Pinned location')) address = named;
+      } catch (_) {}
+      return Place(address, pos.latitude, pos.longitude);
     } catch (_) {
       return null;
     }
