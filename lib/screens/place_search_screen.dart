@@ -57,26 +57,26 @@ class _PlaceSearchScreenState extends State<PlaceSearchScreen> {
           ),
         ),
         ListTile(
-          leading: const IconTile(Icons.map_outlined),
+          leading: IconTile(Icons.map_outlined, color: inkOrWhite(context)),
           title: const Text('Choose on map', style: TextStyle(fontWeight: FontWeight.w600)),
           onTap: () async {
             final p = await Navigator.push<Place>(context, MaterialPageRoute(builder: (_) => const MapPickScreen()));
             if (p != null && context.mounted) Navigator.pop(context, p);
           },
         ),
-        const Divider(height: 1),
+        const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Divider()),
         Expanded(
           child: ListView(children: [
             for (final s in saved)
               ListTile(
-                leading: const IconTile(Icons.bookmark_outline),
+                leading: IconTile(Icons.bookmark_outline, color: inkOrWhite(context)),
                 title: Text(s.label, style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text(s.place.address),
                 onTap: () => Navigator.pop(context, s.place),
               ),
             for (final p in popular)
               ListTile(
-                leading: const IconTile(Icons.place_outlined),
+                leading: IconTile(Icons.place_outlined, color: inkOrWhite(context)),
                 title: Text(p.address.split(',').first, style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text(p.address.contains(',') ? p.address.split(',').skip(1).join(',').trim() : 'Accra'),
                 onTap: () => Navigator.pop(context, p),

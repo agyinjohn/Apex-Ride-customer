@@ -7,6 +7,7 @@ Flutter app for booking rides and deliveries with Apex Ride. Talks to [Apex-ride
 - Phone sign-in with SMS code
 - Home: services (Ride, Schedule, Send), "Where to?" search, recent destinations
 - Upfront prices for every category, with live offers shown as before and after prices
+- Up to 2 extra stops before booking, priced in the quote
 - Payment choice: cash, Mobile Money or Apex Wallet, plus promo codes
 - Scheduled rides (20 minutes to 30 days ahead)
 - Live trip: driver card with plate and rating, live car position, pickup PIN, add a stop mid-trip with re-pricing
@@ -21,8 +22,17 @@ Flutter app for booking rides and deliveries with Apex Ride. Talks to [Apex-ride
 lib/
   core/      api client, session, socket, models, theme, popular places
   screens/   login, home, place search, ride options, trip, activity, account
-  widgets/   route map, shared UI helpers
+  widgets/   route map and pins, illustrations, shared UI pieces
+test/        model and route decoding tests
 ```
+
+## Design
+
+- One accent (`Brand.accent`, orange) for what to act on: the main button, the selected option, links. Everything else is ink, white and soft grey (`surfaceMuted`).
+- Flat grey tiles with large radii instead of borders and shadows; tokens live in `lib/core/theme.dart` (`Radii`, `AppText`).
+- Big, heavy headings that answer the question first ("Pickup in 2 min", "Dropoff at 14:50").
+- The map fills the trip screens. Pins carry labels ("Pickup 3 min", "Dropoff 15:05"), drawn in code in `route_map.dart`.
+- Vehicle and service illustrations are drawn in code (`lib/widgets/art.dart`) so the app ships without image assets. Replace them with commissioned artwork through `ServiceArt`.
 
 State is kept simple: one `Session` (`ChangeNotifier` with `provider`) holds the API client, the signed-in user and the Socket.IO connection. Screens call the API directly and listen to `trip:updated` and `trip:driver_location` streams.
 

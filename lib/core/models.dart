@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:intl/intl.dart';
 
@@ -94,19 +96,25 @@ class Trip {
         pickup = Place.fromJson(Map<String, dynamic>.from(j['pickup'])),
         dropoff = Place.fromJson(Map<String, dynamic>.from(j['dropoff'])),
         stops = ((j['stops'] as List?) ?? []).map((s) => Place.fromJson(Map<String, dynamic>.from(s))).toList(),
+        reachedStops = {
+          for (final (i, s) in ((j['stops'] as List?) ?? []).indexed)
+            if ((s as Map)['reachedAt'] != null) i,
+        },
         distanceM = j['distanceM'] ?? 0,
         durationS = j['durationS'] ?? 0,
         polyline = j['polyline'],
         pickupPin = j['pickupPin'],
         scheduledFor = _date(j['scheduledFor']),
         startedAt = _date(j['startedAt']),
+        cancelledBy = j['cancelledBy'],
         driver = j['driver'] == null ? null : DriverInfo.fromJson(Map<String, dynamic>.from(j['driver']));
 
   final String id, code, status, category, serviceType, paymentMethod;
   final int fare, discount, distanceM, durationS;
   final Place pickup, dropoff;
   final List<Place> stops;
-  final String? polyline, pickupPin;
+  final Set<int> reachedStops;
+  final String? polyline, pickupPin, cancelledBy;
   final DateTime? scheduledFor, startedAt;
   final DriverInfo? driver;
 
@@ -137,6 +145,15 @@ class HistoryItem {
   String get when => DateFormat('d MMM, HH:mm').format(requestedAt);
 }
 
+/// Straight-line distance in metres.
+double distanceM(LatLng a, LatLng b) {
+  const r = 6371000.0;
+  double rad(double d) => d * math.pi / 180;
+  final dLat = rad(b.latitude - a.latitude), dLng = rad(b.longitude - a.longitude);
+  final h = math.pow(math.sin(dLat / 2), 2) + math.cos(rad(a.latitude)) * math.cos(rad(b.latitude)) * math.pow(math.sin(dLng / 2), 2);
+  return 2 * r * math.asin(math.sqrt(h));
+}
+
 DateTime? _date(dynamic v) => v == null ? null : DateTime.parse(v as String).toLocal();
 
 /// Decodes a Google encoded polyline.
@@ -152,7 +169,8 @@ List<LatLng> decodePolyline(String? encoded) {
         result |= (b & 0x1f) << shift;
         shift += 5;
       } while (b >= 0x20);
-      final delta = (result & 1) != 0 ? ~(result >> 1) : (result >> 1);
+      // Arithmetic, not `~`: on the web `~` is unsigned 32-bit and would turn west into east.
+      final delta = (result & 1) != 0 ? -((result >> 1) + 1) : (result >> 1);
       if (i == 0) {
         lat += delta;
       } else {

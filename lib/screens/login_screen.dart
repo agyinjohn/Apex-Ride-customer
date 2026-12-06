@@ -62,21 +62,21 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: const Icon(Icons.north_east, color: Colors.white),
                 ),
                 const SizedBox(width: 12),
-                const Text('Apex Ride', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                const Text('Apex Ride', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
               ]),
               const SizedBox(height: 32),
-              Text(_codeSent ? 'Enter the 6-digit code' : 'What is your phone number?',
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+              Text(_codeSent ? 'Enter the 6-digit code' : "Let's go places.\nWhat's your number?", style: AppText.display),
               const SizedBox(height: 8),
               Text(_codeSent ? 'We sent it by SMS to ${_phone.text}' : 'We will text you a code to sign in.',
-                  style: TextStyle(color: Colors.grey.shade600)),
-              const SizedBox(height: 24),
+                  style: TextStyle(fontSize: 16, color: textMuted(context))),
+              const SizedBox(height: 28),
               if (!_codeSent)
                 TextField(
                   controller: _phone,
                   keyboardType: TextInputType.phone,
                   autofocus: true,
-                  decoration: const InputDecoration(prefixText: '+233  ', hintText: '24 123 4567'),
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                  decoration: const InputDecoration(prefixText: '🇬🇭  +233  ', hintText: '24 123 4567'),
                 )
               else ...[
                 TextField(
@@ -85,7 +85,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   autofocus: true,
                   maxLength: 6,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  style: const TextStyle(fontSize: 24, letterSpacing: 8),
+                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: 12),
                   decoration: const InputDecoration(counterText: '', hintText: '000000'),
                   onChanged: (v) {
                     if (v.length == 6) _verify();
@@ -94,16 +94,19 @@ class _LoginScreenState extends State<LoginScreen> {
                 if (_devCode != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text('Development code: $_devCode', style: TextStyle(color: Colors.grey.shade600)),
+                    child: Text('Development code: $_devCode', style: TextStyle(color: textMuted(context))),
                   ),
                 TextButton(onPressed: _busy ? null : () => setState(() => _codeSent = false), child: const Text('Change number')),
               ],
               const Spacer(),
-              FilledButton(
-                onPressed: _busy ? null : (_codeSent ? _verify : _send),
-                child: _busy
-                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : Text(_codeSent ? 'Verify' : 'Continue'),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: _busy ? null : (_codeSent ? _verify : _send),
+                  child: _busy
+                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : Text(_codeSent ? 'Verify' : 'Continue'),
+                ),
               ),
             ],
           ),

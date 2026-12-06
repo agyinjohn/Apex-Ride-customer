@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 import '../core/models.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
+import '../widgets/art.dart';
 import '../widgets/common.dart';
 import '../widgets/route_map.dart';
+import 'home_shell.dart';
 import 'home_tab.dart';
 import 'ride_options_screen.dart';
 
@@ -15,10 +17,13 @@ class ActivityTab extends StatefulWidget {
   const ActivityTab({super.key});
 
   @override
-  State<ActivityTab> createState() => _ActivityTabState();
+  State<ActivityTab> createState() => ActivityTabState();
 }
 
-class _ActivityTabState extends State<ActivityTab> {
+class ActivityTabState extends State<ActivityTab> {
+  /// Reloads from the top, e.g. when the tab is opened after a trip.
+  Future<void> reload() => _load(reset: true);
+
   final _items = <HistoryItem>[];
   String? _nextBefore;
   bool _loading = false;
@@ -63,49 +68,70 @@ class _ActivityTabState extends State<ActivityTab> {
     final apply = await showModalBottomSheet<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
-        builder: (c, setSheet) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Filters', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 16),
-              const Text('Services', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Wrap(spacing: 8, children: [
-                for (final s in const [('RIDE', 'Rides'), ('DELIVERY', 'Deliveries')])
-                  ChoiceChip(label: Text(s.$2), selected: service == s.$1, onSelected: (on) => setSheet(() => service = on ? s.$1 : null)),
-              ]),
-              const SizedBox(height: 16),
-              const Text('Dates', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.date_range),
-                label: Text(range == null
-                    ? 'Any date'
-                    : '${DateFormat('d MMM').format(range!.start)} to ${DateFormat('d MMM').format(range!.end)}'),
-                onPressed: () async {
-                  final r = await showDateRangePicker(context: c, firstDate: DateTime(2024), lastDate: DateTime.now());
-                  if (r != null) setSheet(() => range = r);
-                },
-              ),
-              const SizedBox(height: 20),
-              Row(children: [
-                Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-                    onPressed: () => setSheet(() {
-                      service = null;
-                      range = null;
-                    }),
-                    child: const Text('Clear all'),
+        builder: (c, setSheet) {
+          Widget dateBox(String hint, DateTime? value) => Expanded(
+                child: Material(
+                  color: surfaceMuted(c),
+                  borderRadius: BorderRadius.circular(Radii.tile),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(Radii.tile),
+                    onTap: () async {
+                      final r = await showDateRangePicker(context: c, firstDate: DateTime(2024), lastDate: DateTime.now(), initialDateRange: range);
+                      if (r != null) setSheet(() => range = r);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+                      child: Text(value == null ? hint : DateFormat('d MMM y').format(value),
+                          style: TextStyle(fontSize: 17, color: value == null ? textMuted(c) : null)),
+                    ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(child: FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Apply'))),
+              );
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const Expanded(child: Padding(padding: EdgeInsets.only(top: 24), child: Text('Filters', style: AppText.headline))),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: CircleButton(icon: Icons.close, size: 44, onPressed: () => Navigator.pop(c), tooltip: 'Close'),
+                  ),
+                ]),
+                const SizedBox(height: 24),
+                const Text('Services', style: AppText.section),
+                const SizedBox(height: 12),
+                Wrap(spacing: 10, runSpacing: 10, children: [
+                  for (final s in const [('RIDE', 'Rides'), ('DELIVERY', 'Deliveries')])
+                    ChoiceChip(
+                      label: Text(s.$2),
+                      selected: service == s.$1,
+                      side: BorderSide(color: service == s.$1 ? Brand.accent : Colors.transparent, width: 1.5),
+                      onSelected: (on) => setSheet(() => service = on ? s.$1 : null),
+                    ),
+                ]),
+                const SizedBox(height: 24),
+                const Text('Custom dates', style: AppText.section),
+                const SizedBox(height: 12),
+                Row(children: [dateBox('Start date', range?.start), const SizedBox(width: 12), dateBox('End date', range?.end)]),
+                const SizedBox(height: 28),
+                Row(children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => setSheet(() {
+                        service = null;
+                        range = null;
+                      }),
+                      child: const Text('Clear all'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Apply'))),
+                ]),
               ]),
-            ]),
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
     if (apply == true) {
@@ -127,14 +153,28 @@ class _ActivityTabState extends State<ActivityTab> {
   }
 
   Future<void> _rate(HistoryItem i) async {
-    final stars = await showDialog<int>(
+    final stars = await showModalBottomSheet<int>(
       context: context,
-      builder: (c) => SimpleDialog(title: const Text('Rate your driver'), children: [
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          for (var s = 1; s <= 5; s++)
-            IconButton(onPressed: () => Navigator.pop(c, s), icon: const Icon(Icons.star_rounded, color: Brand.accent, size: 36)),
-        ]),
-      ]),
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const SheetHandle(),
+            const Text('Rate your trip', style: AppText.headline),
+            const SizedBox(height: 4),
+            Text(i.dropoff.address, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: textMuted(c), fontSize: 16)),
+            const SizedBox(height: 12),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (var s = 1; s <= 5; s++)
+                IconButton(
+                  tooltip: '$s star${s > 1 ? 's' : ''}',
+                  onPressed: () => Navigator.pop(c, s),
+                  icon: const Icon(Icons.star_outline_rounded, color: Brand.accent, size: 46),
+                ),
+            ]),
+          ]),
+        ),
+      ),
     );
     if (stars == null || !mounted) return;
     try {
@@ -156,67 +196,123 @@ class _ActivityTabState extends State<ActivityTab> {
       if (m != month) {
         month = m;
         widgets.add(Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-          child: Text(label, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 4),
+          child: Text(label, style: AppText.headline),
         ));
+      } else {
+        widgets.add(const Padding(padding: EdgeInsets.symmetric(horizontal: 24), child: Divider()));
       }
       widgets.add(_row(i));
     }
+    final filtered = _service != null || _range != null;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Activity'),
-        actions: [IconButton.filledTonal(onPressed: _filters, icon: const Icon(Icons.tune)), const SizedBox(width: 12)],
+        actions: [
+          Badge(
+            isLabelVisible: filtered,
+            backgroundColor: Brand.accent,
+            smallSize: 10,
+            child: CircleButton(icon: Icons.tune, size: 46, onPressed: _filters, tooltip: 'Filters'),
+          ),
+          const SizedBox(width: 16),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: () => _load(reset: true),
         child: _items.isEmpty && !_loading
-            ? ListView(children: const [SizedBox(height: 120), Center(child: Text('No trips yet'))])
-            : ListView(controller: _scroll, children: [...widgets, if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))]),
+            ? ListView(children: [
+                const SizedBox(height: 100),
+                const Center(child: ArtTile(ArtKind.car, size: 120)),
+                const SizedBox(height: 20),
+                Text(filtered ? 'No trips match these filters' : 'No trips yet',
+                    textAlign: TextAlign.center, style: AppText.section),
+                const SizedBox(height: 6),
+                Text(filtered ? 'Try clearing the filters.' : 'Your rides and deliveries will show up here.',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: textMuted(context))),
+              ])
+            : ListView(
+                controller: _scroll,
+                padding: const EdgeInsets.only(bottom: navClearance),
+                children: [
+                  ...widgets,
+                  if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+                ],
+              ),
       ),
     );
   }
 
-  Widget _latestCard(HistoryItem i) => Card(
-        margin: const EdgeInsets.all(16),
+  Widget _latestCard(HistoryItem i) => Container(
+        margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: surfaceMuted(context))),
-        elevation: 0,
+        decoration: BoxDecoration(
+          color: surfaceCard(context),
+          borderRadius: BorderRadius.circular(Radii.card),
+          border: Border.all(color: surfaceMuted(context), width: 1.5),
+        ),
         child: Column(children: [
           SizedBox(
             height: 170,
             child: Stack(children: [
-              IgnorePointer(child: RouteMap(pickup: i.pickup, dropoff: i.dropoff, polyline: i.polyline)),
+              IgnorePointer(child: RouteMap(pickup: i.pickup, dropoff: i.dropoff, polyline: i.polyline, interactive: false, topPadding: 10)),
               Positioned(
                 left: 12,
                 top: 12,
-                child: Chip(label: Text('${km(i.distanceM)} • ${minutes(i.durationS)}', style: const TextStyle(fontWeight: FontWeight.w600))),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: surfaceCard(context),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: const [BoxShadow(blurRadius: 6, color: Colors.black12)],
+                  ),
+                  child: Text('${km(i.distanceM)} • ${minutes(i.durationS)}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                ),
               ),
             ]),
           ),
-          _row(i, padded: false),
+          _row(i, inCard: true),
           if (i.status == 'COMPLETED')
             Padding(
-              padding: const EdgeInsets.fromLTRB(84, 0, 16, 16),
+              padding: const EdgeInsets.fromLTRB(96, 0, 16, 18),
               child: Row(children: [
-                FilledButton.tonal(onPressed: () => _rate(i), child: const Text('Add rating')),
-                const SizedBox(width: 8),
-                FilledButton.tonal(onPressed: () => _rebook(i), child: const Text('Rebook')),
+                SoftButton(label: 'Add rating', onPressed: () => _rate(i)),
+                const SizedBox(width: 10),
+                SoftButton(label: 'Rebook', onPressed: () => _rebook(i)),
               ]),
             ),
         ]),
       );
 
-  Widget _row(HistoryItem i, {bool padded = true}) => ListTile(
-        contentPadding: EdgeInsets.symmetric(horizontal: padded ? 20 : 16, vertical: 6),
-        leading: IconTile(categoryIcon(i.category), size: 56),
-        title: Text(i.dropoff.address, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-        subtitle: Text([
-          i.status == 'SCHEDULED' && i.requestedAt.isAfter(DateTime.now()) ? 'Scheduled' : i.when,
-          if (i.status == 'CANCELLED') 'Cancelled',
-          if (i.status == 'NO_DRIVERS') 'No drivers',
-        ].join(' • ')),
-        trailing: Text(cedis(i.fare), style: const TextStyle(fontSize: 16)),
-        onTap: i.status == 'COMPLETED' ? () => _rebook(i) : null,
-      );
+  Widget _row(HistoryItem i, {bool inCard = false}) {
+    final today = DateUtils.isSameDay(i.requestedAt, DateTime.now());
+    final when = today ? 'Today, ${DateFormat('HH:mm').format(i.requestedAt)}' : i.when;
+    final status = switch (i.status) {
+      'SCHEDULED' when i.requestedAt.isAfter(DateTime.now()) => 'Scheduled',
+      'CANCELLED' => 'Cancelled',
+      'NO_DRIVERS' => 'No drivers',
+      _ => null,
+    };
+    final done = i.status == 'COMPLETED';
+    return InkWell(
+      onTap: done ? () => _rebook(i) : null,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(inCard ? 16 : 24, 14, inCard ? 16 : 24, 14),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ArtTile(artForCategory(i.category), size: 64, faded: !done && status != 'Scheduled'),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(i.dropoff.address, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+              const SizedBox(height: 2),
+              Text(status == null ? when : '$when · $status', style: TextStyle(fontSize: 15, color: textMuted(context))),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          Text(cedis(done ? i.fare : 0), style: TextStyle(fontSize: 18, color: done ? null : textMuted(context))),
+        ]),
+      ),
+    );
+  }
 }
