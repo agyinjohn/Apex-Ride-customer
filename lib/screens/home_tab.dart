@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +9,7 @@ import '../core/session.dart';
 import '../core/theme.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../widgets/pay_due_sheet.dart';
 import 'home_shell.dart';
 import 'place_search_screen.dart';
 import 'ride_options_screen.dart';
@@ -23,15 +26,44 @@ class HomeTab extends StatefulWidget {
 class _HomeTabState extends State<HomeTab> {
   List<Place> _recent = [];
   List<({String label, Place place})> _saved = [];
+  int _owes = 0; // unpaid MoMo trip fare, in pesewas
+  final _subs = <StreamSubscription>[];
 
   @override
   void initState() {
     super.initState();
     _load();
+    final rt = context.read<Session>().realtime;
+    _subs.add(rt.walletUpdates.listen((_) => _loadOwes()));
+    _subs.add(rt.tripUpdates.listen((t) {
+      if (t['status'] == 'COMPLETED') _loadOwes();
+    }));
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+
+  Future<void> _loadOwes() async {
+    try {
+      final w = await context.read<Session>().api.get('/wallet');
+      if (mounted) setState(() => _owes = ((w['owes'] as num?) ?? 0).round());
+    } catch (_) {}
+  }
+
+  Future<void> _payOwed() async {
+    final paid = await showPayDueSheet(context, amount: _owes, title: 'Pay for your last trip');
+    if (paid && mounted) showInfo(context, 'Payment received. Thank you!');
+    _loadOwes();
   }
 
   Future<void> _load() async {
     final api = context.read<Session>().api;
+    _loadOwes();
     try {
       final res = await api.get('/me/recent-destinations') as List;
       if (mounted) setState(() => _recent = res.map((r) => Place.fromJson(Map<String, dynamic>.from(r))).take(5).toList());
@@ -124,6 +156,10 @@ class _HomeTabState extends State<HomeTab> {
               onTap: () => _book(BookingMode.send),
             ),
             const SizedBox(height: 20),
+            if (_owes > 0) ...[
+              _OwedBanner(amount: _owes, onPay: _payOwed),
+              const SizedBox(height: 16),
+            ],
             _WhereTo(onTap: () => _book(BookingMode.ride), onLater: () => _book(BookingMode.schedule)),
             const SizedBox(height: 8),
             for (final s in _saved.take(2))
@@ -182,6 +218,39 @@ class _ServiceTile extends StatelessWidget {
               : Column(children: [ServiceArt(art, width: 128), const SizedBox(height: 10), text]),
         ),
       ),
+    );
+  }
+}
+
+/// An unpaid MoMo trip: shown above "Where to?" because it blocks the next booking.
+class _OwedBanner extends StatelessWidget {
+  const _OwedBanner({required this.amount, required this.onPay});
+  final int amount;
+  final VoidCallback onPay;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      decoration: BoxDecoration(
+        color: Brand.accent.withValues(alpha: isDark(context) ? 0.18 : 0.10),
+        borderRadius: BorderRadius.circular(Radii.tile),
+      ),
+      child: Row(children: [
+        const PaymentBadge('MOMO'),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${cedis(amount)} to pay', style: AppText.title),
+            Text('For your last MoMo trip. Pay to book again.', style: TextStyle(color: textMuted(context))),
+          ]),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 18)),
+          onPressed: onPay,
+          child: const Text('Pay'),
+        ),
+      ]),
     );
   }
 }

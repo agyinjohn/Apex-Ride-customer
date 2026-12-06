@@ -8,7 +8,7 @@ Flutter app for booking rides and deliveries with Apex Ride. Talks to [Apex-ride
 - Home: services (Ride, Schedule, Send), "Where to?" search, recent destinations
 - Upfront prices for every category, with live offers shown as before and after prices
 - Up to 2 extra stops before booking, priced in the quote
-- Payment choice: cash, Mobile Money or Apex Wallet, plus promo codes
+- Payment choice: cash, Mobile Money or Apex Wallet, plus promo codes. A Mobile Money trip is paid in the app right after drop-off (Paystack checkout); an unpaid one shows on Home and must be paid before the next booking
 - Scheduled rides (20 minutes to 30 days ahead)
 - Live trip: driver card with plate and rating, live car position, pickup PIN, add a stop mid-trip with re-pricing
 - Safety: share a live tracking link, masked calls, SOS alert, police shortcut

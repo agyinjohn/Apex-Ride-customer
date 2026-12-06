@@ -27,7 +27,7 @@ void main() {
     expect(distanceM(const LatLng(5.556, -0.1822), const LatLng(5.6214, -0.1737)), closeTo(7330, 50));
   });
 
-  test('trip parses reached stops and who cancelled', () {
+  test('trip parses reached stops, who cancelled and what is due', () {
     final t = Trip.fromJson({
       'id': 't1', 'code': 'ABC', 'status': 'CANCELLED', 'category': 'ECONOMY', 'serviceType': 'RIDE', 'paymentMethod': 'CASH',
       'pickup': {'address': 'A', 'lat': 5.5, 'lng': -0.2},
@@ -40,5 +40,12 @@ void main() {
     });
     expect(t.reachedStops, {0});
     expect(t.cancelledBy, 'ADMIN');
+    expect(t.amountDue, 0);
+    expect(Trip.fromJson({...trip(), 'status': 'COMPLETED', 'paymentMethod': 'MOMO', 'amountDue': 3650}).amountDue, 3650);
   });
 }
+
+Map<String, dynamic> trip() => {
+      'id': 't2', 'code': 'XYZ', 'status': 'SEARCHING', 'category': 'ECONOMY', 'serviceType': 'RIDE', 'paymentMethod': 'CASH',
+      'fare': 3650, 'pickup': {'address': 'A', 'lat': 5.5, 'lng': -0.2}, 'dropoff': {'address': 'B', 'lat': 5.6, 'lng': -0.1},
+    };

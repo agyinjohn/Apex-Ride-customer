@@ -12,6 +12,7 @@ import '../core/session.dart';
 import '../core/theme.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../widgets/pay_due_sheet.dart';
 import '../widgets/route_map.dart';
 import 'place_search_screen.dart';
 
@@ -83,7 +84,7 @@ class _TripScreenState extends State<TripScreen> {
     if (t.status == 'COMPLETED' && !_ratingShown) {
       _ratingShown = true;
       _poll?.cancel();
-      _showRating();
+      _finish(t);
     }
   }
 
@@ -194,6 +195,16 @@ class _TripScreenState extends State<TripScreen> {
         ),
       ),
     );
+  }
+
+  /// A MoMo trip is paid right after drop-off, then the passenger rates the driver.
+  Future<void> _finish(Trip t) async {
+    if (t.amountDue > 0) {
+      final paid = await showPayDueSheet(context, amount: t.amountDue, tripId: t.id);
+      if (!mounted) return;
+      showInfo(context, paid ? 'Payment received. Thank you!' : 'You can pay from Home before your next trip.');
+    }
+    await _showRating();
   }
 
   Future<void> _showRating() async {

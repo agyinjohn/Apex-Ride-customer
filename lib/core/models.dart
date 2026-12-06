@@ -92,6 +92,7 @@ class Trip {
         serviceType = j['serviceType'],
         paymentMethod = j['paymentMethod'],
         fare = j['fare'] ?? 0,
+        amountDue = j['amountDue'] ?? 0,
         discount = j['discount'] ?? 0,
         pickup = Place.fromJson(Map<String, dynamic>.from(j['pickup'])),
         dropoff = Place.fromJson(Map<String, dynamic>.from(j['dropoff'])),
@@ -111,6 +112,9 @@ class Trip {
 
   final String id, code, status, category, serviceType, paymentMethod;
   final int fare, discount, distanceM, durationS;
+
+  /// For a finished MoMo trip: what is still to pay (0 once paid).
+  final int amountDue;
   final Place pickup, dropoff;
   final List<Place> stops;
   final Set<int> reachedStops;

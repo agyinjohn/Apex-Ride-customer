@@ -8,6 +8,7 @@ import '../core/session.dart';
 import '../core/theme.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../widgets/pay_due_sheet.dart';
 import '../widgets/route_map.dart';
 import 'home_tab.dart';
 import 'place_search_screen.dart';
@@ -152,6 +153,11 @@ class _RideOptionsScreenState extends State<RideOptionsScreen> {
               ListTile(
                 leading: PaymentBadge(m),
                 title: Text(paymentLabels[m]!),
+                subtitle: switch (m) {
+                  'CASH' => const Text('Pay the driver at drop-off'),
+                  'MOMO' => const Text('Pay in the app right after drop-off'),
+                  _ => const Text('Paid from your balance'),
+                },
                 trailing: m == _payment ? const Icon(Icons.check_circle, color: Brand.accent) : null,
                 onTap: () => Navigator.pop(c, m),
               ),
@@ -228,10 +234,24 @@ class _RideOptionsScreenState extends State<RideOptionsScreen> {
       }
     } on ApiException catch (e) {
       if (!mounted) return;
+      if (e.status == 402) return _payDueThenRetry();
       showError(context, e);
       if (e.message.contains('expired')) _load();
     } finally {
       if (mounted) setState(() => _requesting = false);
+    }
+  }
+
+  /// The passenger still owes for an earlier MoMo trip: pay it, then book.
+  Future<void> _payDueThenRetry() async {
+    setState(() => _requesting = false);
+    try {
+      final owes = ((await context.read<Session>().api.get('/wallet'))['owes'] as num?)?.round() ?? 0;
+      if (!mounted || owes <= 0) return;
+      final paid = await showPayDueSheet(context, amount: owes, title: 'Pay for your last trip');
+      if (paid && mounted) await _request();
+    } catch (e) {
+      if (mounted) showError(context, e);
     }
   }
 
