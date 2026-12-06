@@ -14,7 +14,8 @@ Flutter app for booking rides and deliveries with Apex Ride. Talks to [Apex-ride
 - Safety: share a live tracking link, masked calls, SOS alert, police shortcut
 - Rating after every trip
 - Activity: history grouped by month, service and date filters, rebook, rate later
-- Account: wallet with top-up, saved places, light and dark theme
+- Account: wallet with top-up by MoMo or card (Paystack checkout; the balance updates once the payment is confirmed), saved places, light and dark theme
+- Push notifications: driver on the way, driver arrived, parcel on its way, trip complete, re-matching, scheduled ride starting, no drivers, wallet topped up. Tapping one opens the trip (or Activity, or the wallet)
 
 ## Project layout
 
@@ -50,8 +51,30 @@ flutter run --dart-define=API_URL=http://192.168.1.20:3000        # real phone o
 
 Sign in with any Ghana number. In development the backend returns the SMS code and the app shows it under the input.
 
+## Push notifications
+
+Optional. Without these settings the app relies on the live connection while it is open.
+
+1. In the [Firebase console](https://console.firebase.google.com), add an Android app with package `com.apexride.apex_ride_customer` and an iOS app with that bundle ID (the same Firebase project as the driver app is fine).
+2. Pass the values from each app's settings as `--dart-define`s. No Firebase file goes into the repository:
+
+```bash
+flutter run \
+  --dart-define=API_URL=https://api.example.com \
+  --dart-define=FIREBASE_PROJECT_ID=your-project \
+  --dart-define=FIREBASE_SENDER_ID=123456789012 \
+  --dart-define=FIREBASE_ANDROID_API_KEY=... --dart-define=FIREBASE_ANDROID_APP_ID=1:123456789012:android:... \
+  --dart-define=FIREBASE_IOS_API_KEY=...     --dart-define=FIREBASE_IOS_APP_ID=1:123456789012:ios:...
+```
+
+3. iOS only: upload an APNs key in Firebase (Project settings, Cloud Messaging) and turn on Push Notifications in Xcode (Runner, Signing & Capabilities). The setup script adds the `remote-notification` background mode.
+4. Give the backend the service account (`FCM_SERVICE_ACCOUNT`, see the backend README).
+
+After sign-in the app asks for notification permission and registers with `POST /me/devices`; signing out removes it. The setup script creates the Android channels Trip updates and Payments and account.
+
 ## Notes
 
 - Place search uses saved places and a list of popular Accra places. Add Google Places Autocomplete for full address search.
 - Without a Google Directions key on the backend, routes are drawn as straight lines between points and distances are estimated.
 - The pickup PIN, masked calls and share links are enforced by the backend, not just the UI.
+- Paystack checkout opens in an in-app browser. The wallet checks the payment every few seconds (and the backend hears from Paystack's webhook), so the balance updates without a refresh. Development servers without Paystack offer a simulated payment.

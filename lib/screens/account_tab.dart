@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -183,10 +185,55 @@ class WalletScreen extends StatefulWidget {
 class _WalletScreenState extends State<WalletScreen> {
   Map<String, dynamic>? _wallet;
 
+  /// A checkout that is open on Paystack: we check it until it is paid or abandoned.
+  ({String reference, int amount})? _pending;
+  bool _pendingFailed = false;
+  Timer? _poll;
+  StreamSubscription<Map<String, dynamic>>? _walletEvents;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _walletEvents = context.read<Session>().realtime.walletUpdates.listen((e) {
+      if (_pending?.reference == e['reference']) _paid();
+      _load();
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _walletEvents?.cancel();
+    super.dispose();
+  }
+
+  void _paid() {
+    final p = _pending;
+    _poll?.cancel();
+    if (!mounted || p == null) return;
+    setState(() => _pending = null);
+    showInfo(context, '${cedis(p.amount)} added to your wallet');
+  }
+
+  Future<void> _checkPending({bool quiet = true}) async {
+    final p = _pending;
+    if (p == null) return;
+    try {
+      final res = await context.read<Session>().api.get('/payments/${p.reference}');
+      final status = res['status'] as String;
+      if (status == 'SUCCESS') {
+        _paid();
+        await _load();
+      } else if (status == 'FAILED') {
+        _poll?.cancel();
+        if (mounted) setState(() => _pendingFailed = true);
+      } else if (!quiet && mounted) {
+        showInfo(context, 'Not received yet. A MoMo approval can take a minute.');
+      }
+    } catch (e) {
+      if (!quiet && mounted) showError(context, e);
+    }
   }
 
   Future<void> _load() async {
@@ -206,9 +253,18 @@ class _WalletScreenState extends State<WalletScreen> {
       final res = await api.post('/wallet/topup', {'amount': pesewas});
       final checkout = res['checkoutUrl'] as String?;
       if (checkout != null) {
-        // Paystack's page takes the MoMo payment; the webhook credits the wallet.
-        await launchUrl(Uri.parse(checkout), mode: LaunchMode.externalApplication);
-        if (mounted) showInfo(context, 'Your balance updates once the payment is confirmed. Pull down to refresh.');
+        // Paystack's page takes the MoMo or card payment. The server credits the wallet when
+        // Paystack confirms it; meanwhile we check every few seconds.
+        setState(() {
+          _pending = (reference: res['reference'] as String, amount: pesewas);
+          _pendingFailed = false;
+        });
+        _poll?.cancel();
+        _poll = Timer.periodic(const Duration(seconds: 4), (t) {
+          if (t.tick > 150) t.cancel(); // stop after 10 minutes; "Check payment" still works
+          _checkPending();
+        });
+        await launchUrl(Uri.parse(checkout), mode: LaunchMode.inAppBrowserView);
         return;
       }
       if (!mounted) return;
@@ -219,6 +275,37 @@ class _WalletScreenState extends State<WalletScreen> {
     } catch (e) {
       if (mounted) showError(context, e);
     }
+  }
+
+  Widget _pendingCard(({String reference, int amount}) p) {
+    final failed = _pendingFailed;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: failed ? Brand.danger.withValues(alpha: 0.08) : surfaceMuted(context),
+        borderRadius: BorderRadius.circular(Radii.tile),
+      ),
+      child: Row(children: [
+        if (failed)
+          const Icon(Icons.error_outline, color: Brand.danger)
+        else
+          const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(failed ? 'Top-up of ${cedis(p.amount)} failed' : 'Waiting for your ${cedis(p.amount)} payment',
+                style: AppText.title),
+            const SizedBox(height: 2),
+            Text(failed ? 'Nothing was charged. You can try again.' : 'Approve the MoMo prompt on your phone.',
+                style: TextStyle(color: textMuted(context))),
+          ]),
+        ),
+        if (failed)
+          TextButton(onPressed: () => setState(() => _pending = null), child: const Text('Dismiss'))
+        else
+          TextButton(onPressed: () => _checkPending(quiet: false), child: const Text('Check')),
+      ]),
+    );
   }
 
   @override
@@ -262,6 +349,10 @@ class _WalletScreenState extends State<WalletScreen> {
                     ]),
                   ]),
                 ),
+                if (_pending != null) ...[
+                  const SizedBox(height: 12),
+                  _pendingCard(_pending!),
+                ],
                 const SizedBox(height: 28),
                 const Text('History', style: AppText.section),
                 const SizedBox(height: 6),

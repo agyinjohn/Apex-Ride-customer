@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'api.dart';
+import 'push.dart';
 import 'realtime.dart';
 
 /// Signed-in state, the API client and the realtime connection.
@@ -26,8 +29,9 @@ class Session extends ChangeNotifier {
       try {
         me = await api.get('/me');
         realtime.connect(token);
+        unawaited(Push.instance.register(api));
       } on ApiException catch (e) {
-        if (e.status == 401 || e.status == 403) await logout(notify: false);
+        if (e.status == 401 || e.status == 403) await logout(notify: false, sessionValid: false);
       }
     }
     ready = true;
@@ -47,6 +51,7 @@ class Session extends ChangeNotifier {
     await _storage.write(key: 'token', value: token);
     me = await api.get('/me');
     realtime.connect(token);
+    unawaited(Push.instance.register(api));
     notifyListeners();
   }
 
@@ -61,7 +66,8 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> logout({bool notify = true}) async {
+  Future<void> logout({bool notify = true, bool sessionValid = true}) async {
+    if (sessionValid) await Push.instance.unregister(api);
     realtime.disconnect();
     api.token = null;
     me = null;

@@ -21,6 +21,9 @@ class TripScreen extends StatefulWidget {
   const TripScreen({super.key, required this.initial});
   final Trip initial;
 
+  /// The trip on screen right now, so a notification tap does not open it twice.
+  static String? openTripId;
+
   @override
   State<TripScreen> createState() => _TripScreenState();
 }
@@ -40,6 +43,7 @@ class _TripScreenState extends State<TripScreen> {
   @override
   void initState() {
     super.initState();
+    TripScreen.openTripId = _trip.id;
     final rt = context.read<Session>().realtime;
     _subs.add(rt.tripUpdates.listen((t) {
       if (t['id'] == _trip.id) _apply(Trip.fromJson(t));
@@ -58,6 +62,7 @@ class _TripScreenState extends State<TripScreen> {
 
   @override
   void dispose() {
+    if (TripScreen.openTripId == _trip.id) TripScreen.openTripId = null;
     for (final s in _subs) {
       s.cancel();
     }

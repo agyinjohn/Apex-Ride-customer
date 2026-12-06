@@ -9,9 +9,13 @@ class Realtime {
   io.Socket? _socket;
   final _tripUpdates = StreamController<Map<String, dynamic>>.broadcast();
   final _driverLocations = StreamController<Map<String, dynamic>>.broadcast();
+  final _walletUpdates = StreamController<Map<String, dynamic>>.broadcast();
 
   Stream<Map<String, dynamic>> get tripUpdates => _tripUpdates.stream;
   Stream<Map<String, dynamic>> get driverLocations => _driverLocations.stream;
+
+  /// A payment was credited: `{reference, amount, balance}`.
+  Stream<Map<String, dynamic>> get walletUpdates => _walletUpdates.stream;
 
   void connect(String token) {
     disconnect();
@@ -20,6 +24,7 @@ class Realtime {
       io.OptionBuilder().setTransports(['websocket']).setAuth({'token': token}).enableReconnection().disableAutoConnect().build(),
     );
     s.on('trip:updated', (d) => _tripUpdates.add(Map<String, dynamic>.from(d as Map)));
+    s.on('wallet:updated', (d) => _walletUpdates.add(Map<String, dynamic>.from(d as Map)));
     s.on('trip:driver_location', (d) => _driverLocations.add(Map<String, dynamic>.from(d as Map)));
     s.connect();
     _socket = s;

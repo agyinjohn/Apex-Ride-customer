@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/models.dart';
+import '../core/push.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import 'account_tab.dart';
@@ -22,19 +25,57 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
   final _activity = GlobalKey<ActivityTabState>();
+  StreamSubscription<Map<String, dynamic>>? _pushTaps;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _resumeActiveTrip());
+    _pushTaps = Push.instance.opened.listen(_openFromNotification);
+    _lifecycle = AppLifecycleListener(onResume: _resumeActiveTrip);
   }
 
-  /// If the app was closed mid-trip, jump straight back to it.
+  @override
+  void dispose() {
+    _pushTaps?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// If the app was closed mid-trip, or a scheduled ride started meanwhile, jump straight to it.
   Future<void> _resumeActiveTrip() async {
+    if (TripScreen.openTripId != null) return;
     try {
       final res = await context.read<Session>().api.get('/trips/active');
-      if (res != null && mounted) {
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => TripScreen(initial: Trip.fromJson(Map<String, dynamic>.from(res)))));
+      if (res != null && mounted && TripScreen.openTripId == null) {
+        _openTrip(Trip.fromJson(Map<String, dynamic>.from(res)));
+      }
+    } catch (_) {}
+  }
+
+  void _openTrip(Trip t) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => TripScreen(initial: t)));
+  }
+
+  /// A tapped notification: show the trip it is about, or the wallet after a top-up.
+  Future<void> _openFromNotification(Map<String, dynamic> data) async {
+    final tripId = data['tripId'] as String?;
+    if (data['type'] == 'wallet') {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WalletScreen()));
+      return;
+    }
+    if (tripId == null || TripScreen.openTripId == tripId) return;
+    try {
+      final t = Trip.fromJson(Map<String, dynamic>.from(await context.read<Session>().api.get('/trips/$tripId')));
+      if (!mounted) return;
+      if (t.isActive) {
+        _openTrip(t);
+      } else {
+        // Finished trips (e.g. to rate one) live in Activity.
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        _activity.currentState?.reload();
+        setState(() => _tab = 1);
       }
     } catch (_) {}
   }
