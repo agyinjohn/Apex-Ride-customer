@@ -11,6 +11,7 @@ import '../widgets/common.dart';
 import '../widgets/pay_due_sheet.dart';
 import '../widgets/recipient_sheet.dart';
 import '../widgets/route_map.dart';
+import '../widgets/schedule_picker.dart';
 import 'home_tab.dart';
 import 'place_search_screen.dart';
 import 'trip_screen.dart';
@@ -129,17 +130,8 @@ class _RideOptionsScreenState extends State<RideOptionsScreen> {
   }
 
   Future<void> _pickSchedule() async {
-    final now = DateTime.now();
-    final date = await showDatePicker(context: context, firstDate: now, lastDate: now.add(const Duration(days: 30)), initialDate: now);
-    if (date == null || !mounted) return;
-    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(now.add(const Duration(minutes: 30))));
-    if (time == null) return;
-    final when = DateTime(date.year, date.month, date.day, time.hour, time.minute);
-    if (when.isBefore(now.add(const Duration(minutes: 20)))) {
-      if (mounted) showInfo(context, 'Pick a time at least 20 minutes from now');
-      return;
-    }
-    setState(() => _scheduledFor = when);
+    final when = await pickScheduleTime(context, initial: _scheduledFor);
+    if (when != null && mounted) setState(() => _scheduledFor = when);
   }
 
   Future<void> _choosePayment() async {

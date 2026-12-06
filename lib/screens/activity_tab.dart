@@ -8,6 +8,7 @@ import '../core/theme.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
 import '../widgets/route_map.dart';
+import '../widgets/upcoming_rides.dart';
 import 'home_shell.dart';
 import 'home_tab.dart';
 import 'ride_options_screen.dart';
@@ -25,6 +26,7 @@ class ActivityTabState extends State<ActivityTab> {
   Future<void> reload() => _load(reset: true);
 
   final _items = <HistoryItem>[];
+  var _upcoming = <Trip>[];
   String? _nextBefore;
   bool _loading = false;
   String? _service; // RIDE or DELIVERY
@@ -40,8 +42,16 @@ class ActivityTabState extends State<ActivityTab> {
     });
   }
 
+  Future<void> _loadUpcoming() async {
+    try {
+      final res = await context.read<Session>().api.get('/trips/scheduled') as List;
+      if (mounted) setState(() => _upcoming = res.map((t) => Trip.fromJson(Map<String, dynamic>.from(t))).toList());
+    } catch (_) {}
+  }
+
   Future<void> _load({bool reset = false}) async {
     setState(() => _loading = true);
+    if (reset) _loadUpcoming();
     try {
       final res = await context.read<Session>().api.get('/trips', query: {
         if (_service != null) 'serviceType': _service!,
@@ -49,7 +59,10 @@ class ActivityTabState extends State<ActivityTab> {
         if (_range != null) 'to': _range!.end.add(const Duration(days: 1)).toUtc().toIso8601String(),
         if (!reset && _nextBefore != null) 'before': _nextBefore!,
       });
-      final items = (res['items'] as List).map((i) => HistoryItem.fromJson(Map<String, dynamic>.from(i))).toList();
+      final items = (res['items'] as List)
+          .map((i) => HistoryItem.fromJson(Map<String, dynamic>.from(i)))
+          .where((i) => i.status != 'SCHEDULED') // shown under Upcoming
+          .toList();
       setState(() {
         if (reset) _items.clear();
         _items.addAll(items);
@@ -187,7 +200,10 @@ class ActivityTabState extends State<ActivityTab> {
 
   @override
   Widget build(BuildContext context) {
-    final widgets = <Widget>[];
+    final filtered = _service != null || _range != null;
+    final widgets = <Widget>[
+      if (!filtered) UpcomingRides(trips: _upcoming, onChanged: () => _load(reset: true)),
+    ];
     if (_items.isNotEmpty) widgets.add(_latestCard(_items.first));
     String? month;
     for (final i in _items.skip(1)) {
@@ -204,7 +220,6 @@ class ActivityTabState extends State<ActivityTab> {
       }
       widgets.add(_row(i));
     }
-    final filtered = _service != null || _range != null;
 
     return Scaffold(
       appBar: AppBar(
@@ -221,7 +236,7 @@ class ActivityTabState extends State<ActivityTab> {
       ),
       body: RefreshIndicator(
         onRefresh: () => _load(reset: true),
-        child: _items.isEmpty && !_loading
+        child: _items.isEmpty && _upcoming.isEmpty && !_loading
             ? ListView(children: [
                 const SizedBox(height: 100),
                 const Center(child: ArtTile(ArtKind.car, size: 120)),
