@@ -209,3 +209,19 @@ List<LatLng> decodePolyline(String? encoded) {
   }
   return points;
 }
+
+/// One in-trip chat message. [mine] is true for messages this passenger sent.
+class ChatMessage {
+  ChatMessage.fromJson(Map<String, dynamic> j)
+      : id = j['id'],
+        tripId = j['tripId'],
+        body = j['body'] ?? '',
+        mine = j['mine'] == true,
+        readAt = _date(j['readAt']),
+        createdAt = _date(j['createdAt']) ?? DateTime.now();
+
+  final String id, tripId, body;
+  final bool mine;
+  DateTime? readAt;
+  final DateTime createdAt;
+}

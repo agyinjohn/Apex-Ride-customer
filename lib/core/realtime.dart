@@ -10,6 +10,14 @@ class Realtime {
   final _tripUpdates = StreamController<Map<String, dynamic>>.broadcast();
   final _driverLocations = StreamController<Map<String, dynamic>>.broadcast();
   final _walletUpdates = StreamController<Map<String, dynamic>>.broadcast();
+  final _chat = StreamController<Map<String, dynamic>>.broadcast();
+  final _chatReads = StreamController<Map<String, dynamic>>.broadcast();
+
+  /// A chat message on a trip (from either side): see [ChatMessage].
+  Stream<Map<String, dynamic>> get chatMessages => _chat.stream;
+
+  /// The driver read messages: `{tripId, ids}`.
+  Stream<Map<String, dynamic>> get chatReads => _chatReads.stream;
 
   Stream<Map<String, dynamic>> get tripUpdates => _tripUpdates.stream;
   Stream<Map<String, dynamic>> get driverLocations => _driverLocations.stream;
@@ -25,6 +33,8 @@ class Realtime {
     );
     s.on('trip:updated', (d) => _tripUpdates.add(Map<String, dynamic>.from(d as Map)));
     s.on('wallet:updated', (d) => _walletUpdates.add(Map<String, dynamic>.from(d as Map)));
+    s.on('trip:message', (d) => _chat.add(Map<String, dynamic>.from(d as Map)));
+    s.on('trip:messages_read', (d) => _chatReads.add(Map<String, dynamic>.from(d as Map)));
     s.on('trip:driver_location', (d) => _driverLocations.add(Map<String, dynamic>.from(d as Map)));
     s.connect();
     _socket = s;

@@ -64,17 +64,23 @@ class CircleButton extends StatelessWidget {
   final String? tooltip;
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: elevated ? surfaceCard(context) : surfaceMuted(context),
-        shape: const CircleBorder(),
-        elevation: elevated ? 4 : 0,
-        shadowColor: Colors.black38,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onPressed,
-          child: Tooltip(
-            message: tooltip ?? '',
-            child: SizedBox(width: size, height: size, child: Icon(icon, size: size * 0.46, color: inkOrWhite(context))),
+  Widget build(BuildContext context) => Semantics(
+        // Icon-only button: the tooltip is its name for screen readers.
+        button: true,
+        label: tooltip,
+        child: Material(
+          color: elevated ? surfaceCard(context) : surfaceMuted(context),
+          shape: const CircleBorder(),
+          elevation: elevated ? 4 : 0,
+          shadowColor: Colors.black38,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onPressed,
+            child: Tooltip(
+              message: tooltip ?? '',
+              excludeFromSemantics: true,
+              child: SizedBox(width: size, height: size, child: Icon(icon, size: size * 0.46, color: inkOrWhite(context))),
+            ),
           ),
         ),
       );

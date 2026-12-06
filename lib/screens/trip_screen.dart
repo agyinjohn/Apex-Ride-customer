@@ -14,6 +14,7 @@ import '../widgets/art.dart';
 import '../widgets/common.dart';
 import '../widgets/pay_due_sheet.dart';
 import '../widgets/route_map.dart';
+import 'chat_screen.dart';
 import 'place_search_screen.dart';
 
 /// Live trip: searching, driver on the way, arrived, on trip, then rating.
@@ -36,6 +37,7 @@ class _TripScreenState extends State<TripScreen> {
   final _subs = <StreamSubscription>[];
   Timer? _poll;
   bool _ratingShown = false;
+  int _unread = 0; // driver messages not yet seen
   final _map = GlobalKey<RouteMapState>();
   double _sheetExtent = 0.45;
 
@@ -57,6 +59,12 @@ class _TripScreenState extends State<TripScreen> {
         });
       }
     }));
+    _subs.add(rt.chatMessages.listen((m) {
+      if (m['tripId'] == _trip.id && m['mine'] != true && ChatScreen.openTripId != _trip.id && mounted) {
+        setState(() => _unread++);
+      }
+    }));
+    _loadUnread();
     // Fallback in case a socket event is missed while the phone changes network.
     _poll = Timer.periodic(const Duration(seconds: 15), (_) => _refresh());
   }
@@ -124,6 +132,24 @@ class _TripScreenState extends State<TripScreen> {
     } catch (e) {
       if (mounted) showError(context, e);
     }
+  }
+
+  Future<void> _loadUnread() async {
+    if (_trip.driver == null) return;
+    try {
+      final list = await _session.api.get('/trips/${_trip.id}/messages') as List;
+      final n = list.where((m) => m['mine'] != true && m['readAt'] == null).length;
+      if (mounted) setState(() => _unread = n);
+    } catch (_) {}
+  }
+
+  Future<void> _openChat() async {
+    setState(() => _unread = 0);
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => ChatScreen(tripId: _trip.id, driverName: _trip.driver?.name ?? 'Driver', isDelivery: _trip.isDelivery)),
+    );
+    if (mounted) setState(() => _unread = 0);
   }
 
   Future<void> _call() async {
@@ -517,6 +543,13 @@ class _TripScreenState extends State<TripScreen> {
       const SizedBox(height: 18),
       Row(children: [
         CircleButton(icon: Icons.call, onPressed: _call, size: 56, tooltip: t.isDelivery ? 'Call courier' : 'Call driver'),
+        const SizedBox(width: 12),
+        Badge(
+          isLabelVisible: _unread > 0,
+          label: Text('$_unread'),
+          backgroundColor: Brand.accent,
+          child: CircleButton(icon: Icons.chat_bubble_outline_rounded, onPressed: _openChat, size: 56, tooltip: 'Message ${t.isDelivery ? 'courier' : 'driver'}'),
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: SizedBox(
