@@ -11,6 +11,7 @@ import '../core/models.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../widgets/art.dart';
+import '../widgets/call_sheet.dart';
 import '../widgets/common.dart';
 import '../widgets/pay_due_sheet.dart';
 import '../widgets/route_map.dart';
@@ -155,12 +156,12 @@ class _TripScreenState extends State<TripScreen> {
   Future<void> _call() async {
     try {
       final res = await _session.api.post('/trips/${_trip.id}/call');
-      final number = res['proxyNumber'] as String?;
-      if (number == null) {
-        if (mounted) showInfo(context, 'Calling is not set up yet on this server');
-        return;
-      }
-      await launchUrl(Uri.parse('tel:$number'));
+      if (!mounted) return;
+      await showCallSheet(context,
+          name: _trip.driver?.name ?? (_trip.isDelivery ? 'your courier' : 'your driver'),
+          number: res['proxyNumber'] as String?,
+          code: res['code'] as String?,
+          onChat: _openChat);
     } catch (e) {
       if (mounted) showError(context, e);
     }
