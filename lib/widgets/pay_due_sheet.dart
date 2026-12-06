@@ -150,7 +150,7 @@ class _PayDueSheetState extends State<PayDueSheet> {
                 Text(
                     widget.title == null
                         ? 'You chose Mobile Money. Pay now to finish this trip.'
-                        : 'Your last trip was set to Mobile Money and is not paid yet. Pay it to book again.',
+                        : 'You have an unpaid MoMo trip or a cancellation fee. Pay it to book again.',
                     style: TextStyle(fontSize: 16, color: textMuted(context))),
                 const SizedBox(height: 20),
                 Container(

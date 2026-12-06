@@ -248,7 +248,7 @@ class _RideOptionsScreenState extends State<RideOptionsScreen> {
     try {
       final owes = ((await context.read<Session>().api.get('/wallet'))['owes'] as num?)?.round() ?? 0;
       if (!mounted || owes <= 0) return;
-      final paid = await showPayDueSheet(context, amount: owes, title: 'Pay for your last trip');
+      final paid = await showPayDueSheet(context, amount: owes, title: 'Pay what you owe');
       if (paid && mounted) await _request();
     } catch (e) {
       if (mounted) showError(context, e);

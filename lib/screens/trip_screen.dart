@@ -89,11 +89,22 @@ class _TripScreenState extends State<TripScreen> {
   }
 
   Future<void> _cancel() async {
+    // Ask the server for the current fee: it depends on how long the driver has been on the way.
+    var fee = _trip.cancelFeeNow;
+    try {
+      fee = ((await _session.api.get('/trips/${_trip.id}'))['cancelFeeNow'] as num?)?.round() ?? fee;
+    } catch (_) {}
+    if (!mounted) return;
+    final waiting = _trip.status == 'DRIVER_ARRIVED' ? 'Your driver is already waiting for you. ' : '';
     final sure = await confirm(
       context,
       _trip.status == 'SEARCHING' ? 'Cancel your request?' : 'Cancel this trip?',
-      _trip.status == 'DRIVER_ARRIVED' ? 'Your driver is already waiting for you.' : 'You can book again at any time.',
-      yes: 'Cancel trip',
+      fee > 0
+          ? '${waiting}A ${cedis(fee)} cancellation fee applies${waiting.isEmpty ? ', because your driver is already on the way' : ''}. It goes to the driver for their time.'
+          : _trip.status == 'SEARCHING' || _trip.driver == null
+              ? 'You can book again at any time.'
+              : 'Cancelling now is free.',
+      yes: fee > 0 ? 'Cancel and pay ${cedis(fee)}' : 'Cancel trip',
       no: 'Keep trip',
       danger: true,
     );
@@ -414,6 +425,9 @@ class _TripScreenState extends State<TripScreen> {
   }
 
   String _cancelMessage(Trip t) => switch (t.cancelledBy) {
+        _ when t.cancelReason == 'no_show' =>
+          'Your driver waited at the pickup but could not find you. A ${cedis(t.cancellationFee)} no-show fee applies.',
+        'PASSENGER' when t.cancellationFee > 0 => 'You cancelled this trip. A ${cedis(t.cancellationFee)} cancellation fee applies.',
         'PASSENGER' => 'You cancelled this trip.',
         'ADMIN' => 'Apex support cancelled this trip. Contact us if you have questions.',
         _ => 'This trip was cancelled.',

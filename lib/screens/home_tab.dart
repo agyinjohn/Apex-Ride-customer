@@ -26,7 +26,7 @@ class HomeTab extends StatefulWidget {
 class _HomeTabState extends State<HomeTab> {
   List<Place> _recent = [];
   List<({String label, Place place})> _saved = [];
-  int _owes = 0; // unpaid MoMo trip fare, in pesewas
+  int _owes = 0; // unpaid MoMo fare or cancellation fee, in pesewas
   final _subs = <StreamSubscription>[];
 
   @override
@@ -36,7 +36,7 @@ class _HomeTabState extends State<HomeTab> {
     final rt = context.read<Session>().realtime;
     _subs.add(rt.walletUpdates.listen((_) => _loadOwes()));
     _subs.add(rt.tripUpdates.listen((t) {
-      if (t['status'] == 'COMPLETED') _loadOwes();
+      if (t['status'] == 'COMPLETED' || t['status'] == 'CANCELLED') _loadOwes(); // MoMo fare or cancellation fee
     }));
   }
 
@@ -56,7 +56,7 @@ class _HomeTabState extends State<HomeTab> {
   }
 
   Future<void> _payOwed() async {
-    final paid = await showPayDueSheet(context, amount: _owes, title: 'Pay for your last trip');
+    final paid = await showPayDueSheet(context, amount: _owes, title: 'Pay what you owe');
     if (paid && mounted) showInfo(context, 'Payment received. Thank you!');
     _loadOwes();
   }
@@ -242,7 +242,7 @@ class _OwedBanner extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${cedis(amount)} to pay', style: AppText.title),
-            Text('For your last MoMo trip. Pay to book again.', style: TextStyle(color: textMuted(context))),
+            Text('For a MoMo trip or a cancellation fee. Pay to book again.', style: TextStyle(color: textMuted(context))),
           ]),
         ),
         FilledButton(

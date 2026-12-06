@@ -109,6 +109,9 @@ class Trip {
         scheduledFor = _date(j['scheduledFor']),
         startedAt = _date(j['startedAt']),
         cancelledBy = j['cancelledBy'],
+        cancelReason = j['cancelReason'],
+        cancellationFee = j['cancellationFee'] ?? 0,
+        cancelFeeNow = j['cancelFeeNow'] ?? 0,
         driver = j['driver'] == null ? null : DriverInfo.fromJson(Map<String, dynamic>.from(j['driver']));
 
   final String id, code, status, category, serviceType, paymentMethod;
@@ -119,7 +122,13 @@ class Trip {
   final Place pickup, dropoff;
   final List<Place> stops;
   final Set<int> reachedStops;
-  final String? polyline, pickupPin, cancelledBy;
+  final String? polyline, pickupPin, cancelledBy, cancelReason;
+
+  /// Fee charged when this trip was cancelled late or as a no-show.
+  final int cancellationFee;
+
+  /// What cancelling now would cost (0 while it is free).
+  final int cancelFeeNow;
   final DateTime? scheduledFor, startedAt;
   final DriverInfo? driver;
   final DeliveryInfo? delivery;
