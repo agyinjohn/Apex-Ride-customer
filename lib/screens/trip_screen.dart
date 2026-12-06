@@ -223,20 +223,20 @@ class _TripScreenState extends State<TripScreen> {
             top: false,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const SheetHandle(),
-              Text("You've arrived", textAlign: TextAlign.center, style: TextStyle(color: textMuted(c), fontSize: 16)),
+              Text(_trip.isDelivery ? 'Delivered' : "You've arrived", textAlign: TextAlign.center, style: TextStyle(color: textMuted(c), fontSize: 16)),
               const SizedBox(height: 4),
               Text(cedis(_trip.fare), textAlign: TextAlign.center, style: AppText.display.copyWith(fontSize: 44)),
               const SizedBox(height: 4),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 PaymentBadge(_trip.paymentMethod),
                 const SizedBox(width: 10),
-                Text(_trip.paymentMethod == 'CASH' ? 'Pay your driver in cash' : 'Paid with ${paymentLabels[_trip.paymentMethod]}',
+                Text(_trip.paymentMethod == 'CASH' ? 'Pay your ${_trip.isDelivery ? 'courier' : 'driver'} in cash' : 'Paid with ${paymentLabels[_trip.paymentMethod]}',
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
               ]),
               const SizedBox(height: 24),
               Center(child: _Avatar(name: d?.name ?? 'Driver', verified: d?.verified == true, radius: 34)),
               const SizedBox(height: 12),
-              Text('How was your trip with ${d?.name ?? 'your driver'}?',
+              Text('How was your ${_trip.isDelivery ? 'delivery' : 'trip'} with ${d?.name ?? (_trip.isDelivery ? 'your courier' : 'your driver')}?',
                   textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -385,14 +385,19 @@ class _TripScreenState extends State<TripScreen> {
   Widget _sheetBody(Trip t, ScrollController scroll) {
     final sections = switch (t.status) {
       'SEARCHING' => [_searchingHeader(), _routeSection(t, editable: false), _cancelSection('Cancel request')],
-      'DRIVER_ASSIGNED' || 'DRIVER_ARRIVED' => [_driverHeader(t), _routeSection(t), _paymentSection(t), _moreSection(t)],
-      'IN_PROGRESS' => [_driverHeader(t), _routeSection(t), _paymentSection(t), _moreSection(t)],
+      'DRIVER_ASSIGNED' || 'DRIVER_ARRIVED' || 'IN_PROGRESS' => [
+          _driverHeader(t),
+          if (t.delivery != null) _deliverySection(t.delivery!),
+          _routeSection(t),
+          _paymentSection(t),
+          _moreSection(t),
+        ],
       'NO_DRIVERS' => [
           _endedHeader('No drivers available', 'All drivers nearby are busy. Please try again in a few minutes.', ArtKind.car),
           _routeSection(t, editable: false),
         ],
       'CANCELLED' => [_endedHeader('Trip cancelled', _cancelMessage(t), ArtKind.car), _routeSection(t, editable: false)],
-      _ => [_endedHeader('Trip completed', 'Thanks for riding with Apex.', artForCategory(t.category)), _routeSection(t, editable: false), _paymentSection(t)],
+      _ => [t.isDelivery ? _endedHeader('Delivered', 'Your parcel was handed over to ${t.delivery?.recipientName ?? 'the recipient'}.', artForCategory(t.category)) : _endedHeader('Trip completed', 'Thanks for riding with Apex.', artForCategory(t.category)), _routeSection(t, editable: false), _paymentSection(t)],
     };
     return Container(
       decoration: BoxDecoration(
@@ -435,9 +440,11 @@ class _TripScreenState extends State<TripScreen> {
     final v = d?.vehicle;
     final mins = _pickupMinutes;
     final drop = _dropoffAt;
+    final who = t.isDelivery ? 'Your courier' : 'Your driver';
     final (label, big) = switch (t.status) {
-      'DRIVER_ASSIGNED' => mins == null ? ('Your driver is', 'On the way') : ('Pickup in', '$mins min'),
-      'DRIVER_ARRIVED' => ('Your driver has', 'Arrived'),
+      'DRIVER_ASSIGNED' => mins == null ? ('$who is', 'On the way') : ('Pickup in', '$mins min'),
+      'DRIVER_ARRIVED' => ('$who has', 'Arrived'),
+      _ when t.isDelivery => drop == null ? ('Your parcel is', 'On its way') : ('Delivery at', DateFormat('HH:mm').format(drop)),
       _ => drop == null ? ('You are', 'On your way') : ('Dropoff at', DateFormat('HH:mm').format(drop)),
     };
     return _headerCard([
@@ -485,7 +492,8 @@ class _TripScreenState extends State<TripScreen> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('Your pickup PIN', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                Text('Tell it to your driver to start the trip', style: TextStyle(fontSize: 14, color: textMuted(context))),
+                Text(t.isDelivery ? 'Give it to your courier when they collect the parcel' : 'Tell it to your driver to start the trip',
+                    style: TextStyle(fontSize: 14, color: textMuted(context))),
               ]),
             ),
             Text(t.pickupPin!, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: 6)),
@@ -494,12 +502,12 @@ class _TripScreenState extends State<TripScreen> {
       ],
       const SizedBox(height: 18),
       Row(children: [
-        CircleButton(icon: Icons.call, onPressed: _call, size: 56, tooltip: 'Call driver'),
+        CircleButton(icon: Icons.call, onPressed: _call, size: 56, tooltip: t.isDelivery ? 'Call courier' : 'Call driver'),
         const SizedBox(width: 12),
         Expanded(
           child: SizedBox(
             height: 56,
-            child: SoftButton(label: 'Share ride', icon: Icons.ios_share, onPressed: _share),
+            child: SoftButton(label: t.isDelivery ? 'Share tracking' : 'Share ride', icon: Icons.ios_share, onPressed: _share),
           ),
         ),
       ]),
@@ -521,6 +529,39 @@ class _TripScreenState extends State<TripScreen> {
         const SizedBox(height: 20),
         FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Back to home')),
       ]);
+
+  Widget _deliverySection(DeliveryInfo d) {
+    final muted = TextStyle(fontSize: 15, color: textMuted(context));
+    return SectionCard(
+      title: 'Delivering to',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(d.recipientName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+        if (d.recipientPhone != null) Text(d.recipientPhone!, style: muted),
+        if ((d.note ?? '').isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(d.note!, style: muted),
+        ],
+        if (d.dropoffPin != null) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+            decoration: BoxDecoration(color: surfaceMuted(context), borderRadius: BorderRadius.circular(Radii.tile)),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Drop-off code', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  Text('We text it to ${d.recipientName.split(' ').first} when the parcel is collected. The courier needs it to hand over the parcel.',
+                      style: TextStyle(fontSize: 14, color: textMuted(context))),
+                ]),
+              ),
+              const SizedBox(width: 12),
+              Text(d.dropoffPin!, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: 6)),
+            ]),
+          ),
+        ],
+      ]),
+    );
+  }
 
   Widget _routeSection(Trip t, {bool editable = true}) {
     final inProgress = t.status == 'IN_PROGRESS';

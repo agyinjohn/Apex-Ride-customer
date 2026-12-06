@@ -9,6 +9,7 @@ import '../core/theme.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
 import '../widgets/pay_due_sheet.dart';
+import '../widgets/recipient_sheet.dart';
 import '../widgets/route_map.dart';
 import 'home_tab.dart';
 import 'place_search_screen.dart';
@@ -30,6 +31,7 @@ class _RideOptionsScreenState extends State<RideOptionsScreen> {
   String _payment = 'CASH';
   DateTime? _scheduledFor;
   String? _promoCode;
+  Recipient? _recipient; // deliveries only
   final _stops = <Place>[];
   bool _loading = true;
   bool _requesting = false;
@@ -217,12 +219,18 @@ class _RideOptionsScreenState extends State<RideOptionsScreen> {
       return _load();
     }
     final option = q.options.firstWhere((o) => o.category == _selected);
+    if (option.isDelivery && _recipient == null) {
+      final r = await showRecipientSheet(context);
+      if (r == null || !mounted) return;
+      setState(() => _recipient = r);
+    }
     setState(() => _requesting = true);
     try {
       final res = await context.read<Session>().api.post('/trips', {
         'quoteId': option.quoteId,
         'paymentMethod': _payment,
         if (_scheduledFor != null) 'scheduledFor': _scheduledFor!.toUtc().toIso8601String(),
+        if (option.isDelivery) 'delivery': _recipient!.toJson(),
       });
       final trip = Trip.fromJson(Map<String, dynamic>.from(res));
       if (!mounted) return;
@@ -352,6 +360,7 @@ class _RideOptionsScreenState extends State<RideOptionsScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (selected?.isDelivery == true) _recipientRow(),
               Row(children: [
                 InkWell(
                   borderRadius: BorderRadius.circular(12),
@@ -388,6 +397,8 @@ class _RideOptionsScreenState extends State<RideOptionsScreen> {
                         ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
                         : Text(selected == null
                             ? 'Choose an option'
+                            : selected.isDelivery && _recipient == null
+                                ? 'Add recipient'
                             : widget.mode == BookingMode.schedule || _scheduledFor != null
                                 ? (_scheduledFor == null ? 'Pick a time' : 'Schedule ${selected.name}')
                                 : 'Select ${selected.name}'),
@@ -441,6 +452,39 @@ class _RideOptionsScreenState extends State<RideOptionsScreen> {
       ),
       Padding(padding: const EdgeInsets.only(top: 50), child: body),
     ]);
+  }
+
+  Widget _recipientRow() {
+    final r = _recipient;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () async {
+        final next = await showRecipientSheet(context, initial: r);
+        if (next != null && mounted) setState(() => _recipient = next);
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        child: Row(children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(color: surfaceMuted(context), borderRadius: BorderRadius.circular(12)),
+            child: const Icon(Icons.person_pin_circle_outlined),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: r == null
+                ? const Text('Add who is receiving it', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500))
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('To ${r.name}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+                    Text([r.phone, if (r.note.isNotEmpty) r.note].join(' · '),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: textMuted(context))),
+                  ]),
+          ),
+          Icon(r == null ? Icons.add : Icons.edit_outlined, color: textMuted(context)),
+        ]),
+      ),
+    );
   }
 
   Widget _buildOptions(List<QuoteOption> options) {

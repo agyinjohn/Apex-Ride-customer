@@ -1,4 +1,5 @@
 import 'package:apex_ride_customer/core/models.dart';
+import 'package:apex_ride_customer/widgets/recipient_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
@@ -42,6 +43,21 @@ void main() {
     expect(t.cancelledBy, 'ADMIN');
     expect(t.amountDue, 0);
     expect(Trip.fromJson({...trip(), 'status': 'COMPLETED', 'paymentMethod': 'MOMO', 'amountDue': 3650}).amountDue, 3650);
+  });
+
+  test('delivery details and recipient phone check', () {
+    final t = Trip.fromJson({
+      ...trip(), 'serviceType': 'DELIVERY', 'category': 'MOTO_DELIVERY',
+      'delivery': {'recipientName': 'Esi Mensah', 'recipientPhone': '+233244000111', 'note': 'Box', 'dropoffPin': '4821'},
+    });
+    expect(t.isDelivery, isTrue);
+    expect(t.delivery!.dropoffPin, '4821');
+    expect(Trip.fromJson(trip()).delivery, isNull);
+    expect(isGhanaPhone('024 400 0111'), isTrue);
+    expect(isGhanaPhone('+233 24 400 0111'), isTrue);
+    expect(isGhanaPhone('0244'), isFalse);
+    expect(isGhanaPhone('0744000111'), isFalse);
+    expect(const Recipient(name: 'Esi', phone: '0244000111').toJson().containsKey('note'), isFalse);
   });
 }
 

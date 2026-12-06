@@ -105,6 +105,7 @@ class Trip {
         durationS = j['durationS'] ?? 0,
         polyline = j['polyline'],
         pickupPin = j['pickupPin'],
+        delivery = j['delivery'] == null ? null : DeliveryInfo.fromJson(Map<String, dynamic>.from(j['delivery'])),
         scheduledFor = _date(j['scheduledFor']),
         startedAt = _date(j['startedAt']),
         cancelledBy = j['cancelledBy'],
@@ -121,9 +122,23 @@ class Trip {
   final String? polyline, pickupPin, cancelledBy;
   final DateTime? scheduledFor, startedAt;
   final DriverInfo? driver;
+  final DeliveryInfo? delivery;
 
+  bool get isDelivery => serviceType == 'DELIVERY';
   bool get isActive => const ['SEARCHING', 'DRIVER_ASSIGNED', 'DRIVER_ARRIVED', 'IN_PROGRESS'].contains(status);
   bool get isFinished => const ['COMPLETED', 'CANCELLED', 'NO_DRIVERS'].contains(status);
+}
+
+/// A delivery's recipient. The sender also gets the drop-off code to pass on if needed.
+class DeliveryInfo {
+  DeliveryInfo.fromJson(Map<String, dynamic> j)
+      : recipientName = j['recipientName'] ?? '',
+        recipientPhone = j['recipientPhone'],
+        note = j['note'],
+        dropoffPin = j['dropoffPin'];
+
+  final String recipientName;
+  final String? recipientPhone, note, dropoffPin;
 }
 
 class HistoryItem {
